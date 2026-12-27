@@ -1,11 +1,23 @@
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import re
 from abc import ABC, abstractmethod
 from typing import Dict, Optional
 import os
+
+
+def matches_article(url: str, domain: str, sections: tuple) -> bool:
+    try:
+        parsed = urlparse(url)
+        return (
+            parsed.scheme in {"http", "https"}
+            and parsed.netloc.lower() in {domain, "www." + domain}
+            and any(section in parsed.path for section in sections)
+        )
+    except ValueError:
+        return False
 
 
 class ArticleData:
@@ -42,7 +54,15 @@ class BaseArticleParser(ABC):
     def get_page(self, url: str) -> BeautifulSoup:
         """Получает HTML страницы"""
         try:
-            response = self.session.get(url, timeout=10)
+            for _ in range(5):
+                if not self.can_parse(url):
+                    raise ValueError("Unsupported article URL")
+                response = self.session.get(url, timeout=10, allow_redirects=False)
+                if not response.is_redirect:
+                    break
+                url = urljoin(url, response.headers["Location"])
+            else:
+                raise ValueError("Too many redirects")
             response.raise_for_status()
             return BeautifulSoup(response.content, 'html.parser')
         except Exception as e:
@@ -317,7 +337,7 @@ class HabrParser(BaseArticleParser):
     """Парсер для Хабра"""
     
     def can_parse(self, url: str) -> bool:
-        return 'habr.com' in url and ('/post/' in url or '/articles/' in url)
+        return matches_article(url, 'habr.com', ('/post/', '/articles/'))
     
     def parse(self, url: str) -> ArticleData:
         article = ArticleData()
@@ -378,7 +398,7 @@ class ProglibParser(BaseArticleParser):
     """Парсер для Proglib"""
     
     def can_parse(self, url: str) -> bool:
-        return 'proglib.io' in url and '/p/' in url
+        return matches_article(url, 'proglib.io', ('/p/',))
     
     def parse(self, url: str) -> ArticleData:
         article = ArticleData()
@@ -428,7 +448,7 @@ class VcRuParser(BaseArticleParser):
     """Парсер для vc.ru"""
     
     def can_parse(self, url: str) -> bool:
-        return 'vc.ru' in url and ('/post/' in url or '/ai/' in url or '/marketing/' in url or '/money/' in url or '/travel/' in url or '/career/' in url or '/education/' in url)
+        return matches_article(url, 'vc.ru', ('/post/', '/ai/', '/marketing/', '/money/', '/travel/', '/career/', '/education/'))
     
     def parse(self, url: str) -> ArticleData:
         article = ArticleData()
