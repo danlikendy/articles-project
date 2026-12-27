@@ -1,6 +1,6 @@
 # Парсер статей
 
-[Interactive study](https://danlikendy.github.io/articles_project/) · The command-line parser converts articles from Habr, Proglib and vc.ru into Markdown.
+[Interactive study](https://danlikendy.github.io/articles-project/) · The command-line parser converts articles from Habr, Proglib and vc.ru into Markdown.
 
 The example uses invented counts. Use authorized fixtures and verify text fidelity separately from structure.
 
