@@ -1,86 +1,29 @@
-# Парсер статей
+# Article Parser
 
-[Interactive study](https://danlikendy.github.io/articles-project/) · The command-line parser converts articles from Habr, Proglib and vc.ru into Markdown.
+[HTML and Markdown comparison](https://danlikendy.github.io/articles-project/) · [Local example](sample.html) · [Conversion tests](tests/test_conversion.py)
 
-The example uses invented counts. Use authorized fixtures and verify text fidelity separately from structure.
+This Python CLI extracts an article body and metadata from Habr, Proglib or vc.ru. HTML selection is site-specific. All three adapters share the same conversion path.
 
-Программа для парсинга статей с Хабра, Proglib и vc.ru в единый Markdown формат
+## Try it offline
 
-## Установка
+Use Python 3.11+ in a virtual environment from the repository root.
 
-1. Установите зависимости:
-```bash
-pip install -r requirements.txt
+```sh
+python -m pip install -r requirements.txt
+python main.py https://habr.com/ru/articles/12/ --html sample.html --print
+python -m pytest -q
 ```
 
-## Использование
+The URL selects the Habr adapter and resolves relative links in the synthetic example. The offline command makes no network request. Check that the output preserves the protocol link, the bold phrase and the indentation inside the Python block.
 
-### Командная строка
+## Use the CLI
 
-```bash
-python main.py <URL_статьи>
-```
+- Omit `--html` to fetch an accessible article you are allowed to process. Each redirect is checked against the selected adapter.
+- Use `--print` for standard output only or `--output new-note.md` to create a file. Existing files are never overwritten.
+- Without either flag, the filename is derived from the title. Missing titles fall back to article.md.
 
-### Опции
+## What the tests cover
 
-- `-o, --output` - указать имя выходного файла
-- `-p, --print` - вывести результат в консоль
+The suite checks URL selection, redirect handling, three local layouts, exact agreement with the published example, lists, tables, missing bodies and output collisions. The code example is parsed with Python's AST module without executing it.
 
-### Примеры
-
-```bash
-# Парсинг статьи с Хабра
-python main.py "https://habr.com/ru/post/123456/"
-
-# Парсинг с указанием имени файла
-python main.py "https://proglib.io/p/example" -o "my_article.md"
-
-# Парсинг с выводом в консоль
-python main.py "https://vc.ru/post/example" -p
-```
-
-## Поддерживаемые сайты
-
-- **Хабр** (habr.com) - статьи с `/post/` в URL
-- **Proglib** (proglib.io) - статьи с `/p/` в URL  
-- **vc.ru** - статьи с `/post/` в URL
-
-## Структура выходного файла
-
-Каждая статья сохраняется в едином формате с сохранением структуры:
-
-```markdown
-# Заголовок статьи
-
-**Автор:** Имя автора
-**Дата:** Дата публикации
-**Источник:** Название сайта
-**Ссылка:** URL статьи
-**Теги:** `тег1`, `тег2`, `тег3`
-
----
-
-## Заголовок раздела
-
-Текст абзаца
-
-### Подзаголовок
-
-- Элемент списка 1
-- Элемент списка 2
-
-```python
-# Блок кода
-def example():
-    return "Hello World"
-```
-
-Текст с `встроенным кодом`
-```
-
-## Требования
-
-- Python 3.6+
-- requests
-- beautifulsoup4
-- python-dateutil
+The converter uses Beautiful Soup and markdownify. It does not run JavaScript, bypass access controls or guarantee compatibility with future site layouts. Treat generated Markdown as untrusted. Review links and embedded content before rendering or sharing it.
