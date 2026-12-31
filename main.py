@@ -1,70 +1,33 @@
-#!/usr/bin/env python3
-"""
-Программа для парсинга статей с Хабра, Proglib и vc.ru в единый Markdown формат
-"""
+"""Convert a supported article URL or a local HTML snapshot to Markdown."""
 
-import sys
 import argparse
-from urllib.parse import urlparse
+from pathlib import Path
+
 from article_parser import ArticleParser
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='Парсинг статей с Хабра, Proglib и vc.ru в Markdown формат'
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("url", help="Source URL for adapter selection and relative links")
+    cli.add_argument("--html", type=Path, help="Read UTF-8 HTML locally without HTTP")
+    target = cli.add_mutually_exclusive_group()
+    target.add_argument("-o", "--output", help="New Markdown file")
+    target.add_argument(
+        "-p", "--print", action="store_true", help="Print without writing a file"
     )
-    parser.add_argument('url', help='URL статьи для парсинга')
-    parser.add_argument('-o', '--output', help='Имя выходного файла (по умолчанию генерируется автоматически)')
-    parser.add_argument('-p', '--print', action='store_true', help='Вывести результат в консоль')
-    
-    args = parser.parse_args()
-    
-    # Валидация URL
+    args = cli.parse_args()
+    parser = ArticleParser()
     try:
-        parsed_url = urlparse(args.url)
-        if not parsed_url.scheme or not parsed_url.netloc:
-            raise ValueError("Некорректный URL")
-    except Exception as e:
-        print(f"Ошибка валидации URL: {e}")
-        sys.exit(1)
-    
-    try:
-        # Создаем парсер
-        article_parser = ArticleParser()
-        
-        print(f"Парсинг статьи: {args.url}")
-        print("Ожидайте...")
-        
-        # Парсим статью
-        article = article_parser.parse_article(args.url)
-        
-        if not article.title:
-            print("Предупреждение: Не удалось извлечь заголовок статьи")
-        
-        if not article.content:
-            print("Ошибка: Не удалось извлечь содержимое статьи")
-            sys.exit(1)
-        
-        # Выводим результат в консоль, если запрошено
+        if args.html:
+            article = parser.parse_html(args.html.read_text(encoding="utf-8"), args.url)
+        else:
+            article = parser.parse_article(args.url)
         if args.print:
-            print("\n" + "="*50)
-            print(article_parser.to_markdown(article))
-            print("="*50)
-        
-        # Сохраняем в файл
-        filename = article_parser.save_to_file(article, args.output)
-        print(f"Статья сохранена в файл: {filename}")
-        
-        # Выводим краткую информацию
-        print(f"\nЗаголовок: {article.title}")
-        print(f"Автор: {article.author}")
-        print(f"Источник: {article.source}")
-        if article.tags:
-            print(f"Теги: {', '.join(article.tags)}")
-        
-    except Exception as e:
-        print(f"Ошибка: {e}")
-        sys.exit(1)
+            print(parser.to_markdown(article))
+        else:
+            print(parser.save_to_file(article, args.output))
+    except (ValueError, OSError) as error:
+        cli.error(str(error))
 
 
 if __name__ == "__main__":
